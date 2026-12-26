@@ -279,7 +279,8 @@ func `==`*[T: CaseObject](left, right: T): bool =
   # TODO: Optimised version that generates a case statement so we don't check every field
   for branch in unrollEnum(typeof(left.currentBranch())):
     if left.currentBranch() == branch:
-      return left.getBranch(branch) == right.getBranch(branch)
+      {.cast(noSideEffect).}: # Unsafe, but surely no one has side effects in `==`?
+        return left.getBranch(branch) == right.getBranch(branch)
 
 template branchCheck(obj, branch: untyped) =
   ## Inserts a branch check that raises a `FieldDefect` when accessing invalid branches.
