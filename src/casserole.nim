@@ -268,7 +268,7 @@ template currentBranch*[D; T: CaseObject[D]](c: T): D =
   ## Returns the current state that a [CaseObject] is in
   c.kind
 
-proc `==`*[T: CaseObject](left, right: T): bool =
+func `==`*[T: CaseObject](left, right: T): bool =
   ## Compares two [CaseObject] and considers them equal if they
   ## have the same branch and values
   # Inital branch check
