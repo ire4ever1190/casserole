@@ -268,7 +268,7 @@ template currentBranch*[D; T: CaseObject[D]](c: T): D =
   ## Returns the current state that a [CaseObject] is in
   c.kind
 
-proc `==`*[T: CaseObject](left, right: T): bool =
+func `==`*[T: CaseObject](left, right: T): bool =
   ## Compares two [CaseObject] and considers them equal if they
   ## have the same branch and values
   # Inital branch check
@@ -279,7 +279,8 @@ proc `==`*[T: CaseObject](left, right: T): bool =
   # TODO: Optimised version that generates a case statement so we don't check every field
   for branch in unrollEnum(typeof(left.currentBranch())):
     if left.currentBranch() == branch:
-      return left.getBranch(branch) == right.getBranch(branch)
+      {.cast(noSideEffect).}: # Unsafe, but surely no one has side effects in `==`?
+        return left.getBranch(branch) == right.getBranch(branch)
 
 template branchCheck(obj, branch: untyped) =
   ## Inserts a branch check that raises a `FieldDefect` when accessing invalid branches.
