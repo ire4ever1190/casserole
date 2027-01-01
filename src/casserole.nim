@@ -441,7 +441,7 @@ proc findBranches(node: NimNode): NodeBranches =
   of nnkTupleTy:
     for field in node:
       let fields = if field[1].kind == nnkNilLit: @[] else: @[field]
-      result &= (@[field[0].strVal], nnkTupleConstr.newTree(fields.mapIt(it[1])))
+      result &= (@[field[0].strVal], if fields.len == 0: nnkTupleTy.newTree(fields) else: nnkTupleConstr.newTree(fields.mapIt(it[1])))
     result
   else:
     "Only objects and tuples can be turned into sumtypes".error(node)
