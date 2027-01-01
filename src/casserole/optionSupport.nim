@@ -32,7 +32,7 @@ type
 template getBranch*(o: Option, branch: static[OptionTag]): tuple =
   ## Returns either the value or an empty tuple
   when branch == Some:
-    (value: o.get())
+    (o.get(),)
   else:
     default(tuple[])
 

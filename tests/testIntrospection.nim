@@ -14,7 +14,7 @@ suite "Getting fields":
     check fields(Option[string], OptionTag.Some) is tuple[value: string]
 
   test "Can get fields for cased type":
-    check SomeType.fields(branchEnum(SomeType).A) is tuple[value: int]
+    check SomeType.fields(branchEnum(SomeType).A) is tuple[A: int]
 
 suite "isNamed":
   test "Custom type":
