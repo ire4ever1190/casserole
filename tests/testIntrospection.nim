@@ -1,5 +1,5 @@
 import casserole
-import std/[options, unittest]
+import std/[options, unittest, json]
 import ./auxOtherFile
 
 suite "Getting branch":
@@ -11,14 +11,15 @@ suite "Getting branch":
 
 suite "Getting fields":
   test "Can get fields for custom type":
-    check fields(Option[string], OptionTag.Some) is tuple[value: string]
+    check branchTuple(Option[string], OptionTag.Some) is tuple[value: string]
 
   test "Can get fields for cased type":
-    check SomeType.fields(branchEnum(SomeType).A) is tuple[A: int]
+    check SomeType.branchTuple(branchEnum(SomeType).A) is tuple[A: int]
 
 suite "isNamed":
   test "Custom type":
     check not isNamed(Option[string])
+    check not isNamed(JsonNode)
 
   test "Normal cased object":
     type
