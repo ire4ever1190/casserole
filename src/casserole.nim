@@ -596,13 +596,14 @@ template branchEnum*[D](inp: typedesc[CaseObject[D]]): typedesc[D] =
   ## Returns branch enum for a CaseObject
   D
 
-template fields*(inp: typedesc[CasedObject | CaseObject], branch: static[enum]): typedesc =
+template branchTuple*(inp: typedesc[CasedObject | CaseObject], branch: static[enum]): typedesc =
+  ## Returns the tuple that corresponds to the branch
   typeof(default(inp).getBranch(branch))
 
 proc isNamed*(inp: typedesc[CasedObject | CaseObject]): bool {.inline.} =
   ## Checks whether its a anonymous sumtype (e.g. Uses shorthand syntax or all branches have no named fields)
   for branch in unrollEnum(branchEnum(inp)):
-    when inp.fields(branch).isNamedTuple():
+    when inp.branchTuple(branch).isNamedTuple():
       return true
   return false
 
