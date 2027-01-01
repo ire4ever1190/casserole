@@ -401,9 +401,6 @@ macro `?==`*(lhs: untyped, rhs: untyped): bool =
     rightBranch
   )
 
-proc getBranchEnum[T: CasedObject](c: typedesc[T], e: enum): enum =
-  typeof(c).D.e
-
 macro `.()`*(obj: typedesc, tag: untyped, values: varargs[untyped]): untyped =
   ## This is used for constructor a cased object.
   ## Construction is done in the form `Object.Tag(params...)`
@@ -587,6 +584,24 @@ macro `case`*(n: CasedObject | CaseObject): untyped =
   if elseBranch.kind != nnkEmpty:
     caseStmt &= elseBranch
   result &= caseStmt
+
+template branchEnum*[D, R](inp: typedesc[CasedObject[D, R]]): typedesc[enum] =
+  ## Returns the branch enum for a custom cased object
+  D
+
+template branchEnum*[D](inp: typedesc[CaseObject[D]]): typedesc[D] =
+  ## Returns branch enum for a CaseObject
+  D
+
+template fields*(inp: typedesc[CasedObject | CaseObject], branch: static[enum]): typedesc =
+  typeof(default(inp).getBranch(branch))
+
+proc isNamed*(inp: typedesc[CasedObject | CaseObject]): bool {.inline.} =
+  ## Checks whether its a anonymous sumtype (e.g. Uses shorthand syntax or all branches have no named fields)
+  for branch in unrollEnum(branchEnum(inp)):
+    when inp.fields(branch).isNamedTuple():
+      return true
+  return false
 
 # Extra modules to import so they are included in the docs
 import casserole/results
