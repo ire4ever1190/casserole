@@ -249,8 +249,11 @@ macro grabBranch(obj: typedesc[CaseObject | CasedObject] | CaseObject | CasedObj
         .filter(parent => parent[0].eqIdent("CaseObject"))
         .map(parent => parent[1])
       if enumSym.isSome():
-        let branch = repeat(ofKind({nnkStmtListExpr}).chain(idx(^1)))(branch).get()
-        return newDotExpr(enumSym.get(), branch)
+        let branchNode = repeat(ofKind({nnkStmtListExpr}).chain(idx(^1)))(branch).get()
+        if branchNode.kind == nnkIntLit:
+          # Typed enum values are folded to their ordinal before macro expansion.
+          return enumSym.get().getTypeImpl()[branchNode.intVal.int + 1]
+        return newDotExpr(enumSym.get(), branchNode)
 
   # Fall back, just get the enum value and access branch from that
   return newCall(bindSym"typeof", newCall(ident"currentBranch", obj)).newDotExpr(branch)
@@ -401,9 +404,6 @@ macro `?==`*(lhs: untyped, rhs: untyped): bool =
     rightBranch
   )
 
-proc getBranchEnum[T: CasedObject](c: typedesc[T], e: enum): enum =
-  typeof(c).D.e
-
 macro `.()`*(obj: typedesc, tag: untyped, values: varargs[untyped]): untyped =
   ## This is used for constructor a cased object.
   ## Construction is done in the form `Object.Tag(params...)`
@@ -419,7 +419,7 @@ macro `.()`*(obj: typedesc, tag: untyped, values: varargs[untyped]): untyped =
     newColonExpr(tag.strVal.getTagIdent(), tupleConstr)
   )
 
-type NodeBranches = seq[tuple[tags: seq[string], fields: seq[NimNode]]]
+type NodeBranches = seq[tuple[tags: seq[string], fields: NimNode]]
   ## Store of tags and the IdentDefs that they map to
 
 proc findObjectBranches(objectDecl: NimNode): NodeBranches =
@@ -431,7 +431,7 @@ proc findObjectBranches(objectDecl: NimNode): NodeBranches =
   for ofBranch in caseNodes[1 .. ^1]:
     let tags = ofBranch[0 ..< ^1].mapIt(it.strVal)
     let fields = ofBranch[^1]
-    result &= (tags, fields.mapIt(it))
+    result &= (tags, nnkTupleTy.newTree(fields.mapIt(it)))
 
 proc findBranches(node: NimNode): NodeBranches =
   ## Finds all branches to pull from a type
@@ -441,7 +441,7 @@ proc findBranches(node: NimNode): NodeBranches =
   of nnkTupleTy:
     for field in node:
       let fields = if field[1].kind == nnkNilLit: @[] else: @[field]
-      result &= (@[field[0].strVal], fields)
+      result &= (@[field[0].strVal], if fields.len == 0: nnkTupleTy.newTree(fields) else: nnkTupleConstr.newTree(fields.mapIt(it[1])))
     result
   else:
     "Only objects and tuples can be turned into sumtypes".error(node)
@@ -498,7 +498,7 @@ macro cased*(inp: untyped): untyped =
       # TODO: Support multiple fields
       let fieldName = tags[0].getTagIdent()
       ofBranch &= nnkRecList.newTree(
-        newIdentDefs(fieldName.maybePublic(), nnkTupleTy.newTree(fields))
+        newIdentDefs(fieldName.maybePublic(), fields)
       )
       caseStmt &= ofBranch
 
@@ -587,6 +587,24 @@ macro `case`*(n: CasedObject | CaseObject): untyped =
   if elseBranch.kind != nnkEmpty:
     caseStmt &= elseBranch
   result &= caseStmt
+
+template branchEnum*[D, R](inp: typedesc[CasedObject[D, R]]): typedesc[enum] =
+  ## Returns the branch enum for a custom cased object
+  D
+
+template branchEnum*[D](inp: typedesc[CaseObject[D]]): typedesc[D] =
+  ## Returns branch enum for a CaseObject
+  D
+
+template fields*(inp: typedesc[CasedObject | CaseObject], branch: static[enum]): typedesc =
+  typeof(default(inp).getBranch(branch))
+
+proc isNamed*(inp: typedesc[CasedObject | CaseObject]): bool {.inline.} =
+  ## Checks whether its a anonymous sumtype (e.g. Uses shorthand syntax or all branches have no named fields)
+  for branch in unrollEnum(branchEnum(inp)):
+    when inp.fields(branch).isNamedTuple():
+      return true
+  return false
 
 # Extra modules to import so they are included in the docs
 import casserole/results
